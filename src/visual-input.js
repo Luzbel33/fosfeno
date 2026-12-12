@@ -8,7 +8,7 @@ function isModelFile(file) {
 // Only load the 3D controls for an actual model, and keep the current selection on async completion.
 function modelViewControls(host, view, preview, commit) {
   const previous=host.modelEdit
-  host.hidden = !commit
+  if (host.hidden !== !commit) host.hidden = !commit
   host.modelEdit = commit ? { view, preview, commit } : null
   if (!commit) return
   if (host.modelSync) {

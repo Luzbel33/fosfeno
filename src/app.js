@@ -1,6 +1,6 @@
 ;(() => {
   'use strict'
-  const edition = '3.1.11'
+  const edition = '3.2.0'
   const blankScore = '// Tu sketch Hydra'
   const $ = (id) => document.getElementById(id)
   const all = (sel, root = document) => Array.from(root.querySelectorAll(sel))
@@ -17,6 +17,14 @@
     shuffle: 'M3 6h3c5 0 7 12 12 12h3m-4-4 4 4-4 4M3 18h3c2 0 3-1 5-4m2-5c2-3 3-3 5-3h3m-4-4 4 4-4 4',
     grid: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
     chevron: 'm9 5 7 7-7 7',
+    down: 'm6 9 6 6 6-6',
+    snapshot: 'M3 7h4l2-3h6l2 3h4v13H3zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+    image: 'M3 4h18v16H3zM3 17l5-5 4 4 4-5 5 6M10 9a1.5 1.5 0 1 1-3 0 1.5 1.5 0 0 1 3 0',
+    speed: 'M3.4 18a10 10 0 1 1 17.2 0H3.4zM12 14l5-6',
+    loop: 'm15 2 4 4-4 4M19 6H8a5 5 0 0 0-5 5M9 22l-4-4 4-4M5 18h11a5 5 0 0 0 5-5',
+    folder: 'M3 6a2 2 0 0 1 2-2h5l2 3h7a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',
+    star: 'm12 2 3 6.5 7 .9-5.1 5 1.3 7-6.2-3.5-6.2 3.5 1.3-7-5.1-5 7-.9z',
+    search: 'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0m-2 5 6 6',
     keyboard: 'M2 6h20v13H2zM5 10h1m3 0h1m3 0h1m3 0h1M7 15h10',
     close: 'm5 5 14 14M19 5 5 19',
     camera: 'M3 7h12v12H3zM15 11l6-4v12l-6-4z',
@@ -191,6 +199,11 @@
     engine?.h.screencap()
     $('exportJS').click()
   }
+  $('captureFrame').onclick = $('downloadFrame').onclick = () => {
+    outputPicker(false)
+    if (!engine || contextLost) return notify('Esperá a que se recupere la salida de Hydra.')
+    engine.h.screencap()
+  }
   let current = SKETCHES[0],
     modified = false,
     loading = false,
@@ -276,6 +289,10 @@
   let saved = stored('scores', [])
   if (!Array.isArray(saved)) saved = []
   else saved=saved.map(item=>({...item,personal:true}))
+  const shelf = new VisualShelf({
+    icon, stored, store, refresh:library,
+    choose:item=>load(item,live,true,{openCode:false,armOnLive:true})
+  })
   function status(text, error = false) {
     $('codeStatus').textContent = text
     $('codeStatus').classList.toggle('error', error)
@@ -430,8 +447,9 @@
   }
   function refreshApply() {
     const button=$('applySectors')
-    button.hidden = live || !(applying || codePending() || sectors.dirty)
-    button.disabled = applying
+    const hidden = live || !(applying || codePending() || sectors.dirty)
+    if (button.hidden!==hidden) button.hidden=hidden
+    if (button.disabled!==applying) button.disabled=applying
   }
   function refreshMix() {
     if (!engine) return
@@ -808,6 +826,7 @@
     if ($('baseTitle').textContent !== name) $('baseTitle').textContent = name
     if ($('baseStatus').textContent !== status) $('baseStatus').textContent = status
     if (card.dataset.pending !== String(base.pending)) card.dataset.pending = String(base.pending)
+    shelf.mark(base.visible ? cm.getValue() : '', live)
     return base
   }
   $('baseVisibility').onclick = toggleStudioBase
@@ -861,7 +880,7 @@
     $('stackRemove').textContent=rem
     $('stackRemove').setAttribute('aria-label',rem+' '+label)
     $('stackMedia').hidden=!!sector.id
-    $('stackMedia').textContent=layer.source==='file' || layer.source==='s0' ? 'Cambiar archivo' : 'Archivo'
+    $('stackMedia').querySelector('span').textContent=layer.source==='file' || layer.source==='s0' ? 'Cambiar archivo' : 'Archivo'
     $('stackSignalSettings').hidden=sector.id!==0 || ref.kind!=='source' || layer.source!=='s0'
     $('stackActions').hidden=!['move','up','down','remove'].some(action=>capabilities.includes(action))
     if (!$('stackDestinations').hidden) showStackDestinations()
@@ -1064,6 +1083,7 @@
     status.className='layer-count'
     status.id='sector-summary-'+id
     select.append(name,status)
+    select.insertAdjacentHTML('beforeend',icon(id ? 'mapping' : 'screen'))
     const toggle=document.createElement('button'), visibility=document.createElement('button'), tree=document.createElement('div')
     toggle.className='layer-tree-toggle'
     toggle.innerHTML=icon('chevron')
@@ -1676,6 +1696,7 @@
     libraryRows.set(row,refresh)
     refresh(baseMode==='empty' ? '' : cm.getValue())
     row.append(title, open, mix, strength)
+    shelf.decorate(row, title, item)
     return row
   }
   function libraryMenuContext(node) {
@@ -1781,28 +1802,29 @@
   }
   all('[data-shelf]').forEach(button=>button.onclick=()=>showLibraryShelf(button.dataset.shelf))
   const searchText = text => text.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase()
-  function matchesSearch(item) {
-    return searchText([item.name,item.group,item.id].join(' ')).includes(searchText($('findScore').value.trim()))
-  }
+  const matchesSearch = query => item => searchText([item.name,item.group,item.id].join(' ')).includes(query)
   function library() {
     $('blank').textContent = layerTarget() ? 'Editar código de capa' : 'Nuevo borrador'
     refreshSeedMix()
+    const query=searchText($('findScore').value.trim())
+    const matches=matchesSearch(query)
     function list(el, items) {
-      el.replaceChildren(...items.filter(matchesSearch).map(item => libraryRow(item, true)))
-      if (!items.length && !$('findScore').value) {
-        const p = document.createElement('p')
-        p.className = 'hint'
-        p.textContent = 'Todavía no guardaste sketches.'
-        el.append(p)
-      }
+      const filtered=items.filter(item => matches(item) && shelf.includes(item))
+      el.replaceChildren(...filtered.map(item => libraryRow(item, true)))
+      return filtered.length
     }
-    list($('mine'), saved)
-    list($('sketchList'), SKETCHES)
-    $('shelfNoResults').hidden = !!(SKETCHES.some(matchesSearch) || saved.some(matchesSearch))
+    const mine=list($('mine'), saved)
+    const bundled=list($('sketchList'), SKETCHES)
+    $('myScoresHeading').hidden=!mine
+    $('builtInHeading').hidden=!bundled || !mine
+    $('shelfNoResults').hidden = !!(mine || bundled)
+    $('shelfNoResults').textContent=shelf.onlyFavorites && !query
+      ? 'Marcá la estrella de una visual para tenerla acá.' : 'Sin coincidencias en esta biblioteca.'
+    $('communityShelf').hidden=shelf.onlyFavorites
   }
   let community = [], catalogLimit = 40
   function filterCommunity() {
-    const matches = community.filter(matchesSearch)
+    const matches = community.filter(matchesSearch(searchText($('findScore').value.trim())))
     const root = $('communityList')
     root.replaceChildren()
     for (const item of matches.slice(0,catalogLimit)) {
@@ -1923,7 +1945,7 @@
       if (sessionStorage.getItem('fosfeno:last-seed')===String(seed)) seed=(seed+1)>>>0
       sessionStorage.setItem('fosfeno:last-seed',String(seed))
     } catch {}
-    return seedSketch(seed)
+    return seedSketch(seed,'seda')
   }
   function refreshSeedMix() {
     const seed = canonicalSeed($('seed').value)
@@ -2187,6 +2209,20 @@
   function meterStyle(el) {
     paintRange(el)
   }
+  let displayedRate
+  function syncRate() {
+    const rate = Number.isFinite(window.speed) ? window.speed : 1
+    if (rate===displayedRate) return
+    displayedRate=rate
+    const control=$('clockRate')
+    control.value=rate
+    const label=Number(rate.toFixed(2))+'×'
+    control.setAttribute('aria-valuetext',label)
+    $('resetRate').textContent=label
+    paintRange(control)
+  }
+  $('clockRate').oninput = e => { window.speed=e.target.valueAsNumber; syncRate() }
+  $('resetRate').onclick = () => { window.speed=1; syncRate() }
   function bindRange(el, fn, format) {
     const out = document.querySelector('output[for="' + el.id + '"]')
     const update = () => {
@@ -2254,7 +2290,7 @@
     all(sel).forEach((b) => {
       const on = b.dataset[attr] === value
       b.classList.toggle('active', on)
-      b.setAttribute('aria-pressed', on)
+      if (b.getAttribute('aria-pressed')!==String(on)) b.setAttribute('aria-pressed', on)
     })
   }
   all('[data-brush]').forEach(
@@ -3137,6 +3173,7 @@
     frameMs += ms
     if (now - lastUI > 120) {
       lastUI = now
+      syncRate()
       refreshMix()
       if (state.painting) paintStatus('brushProgress',brush,state.brushInverse)
       const layer=sectors.target()

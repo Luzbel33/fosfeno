@@ -4,7 +4,8 @@ const path = require('node:path')
 const { chromium } = require('playwright')
 
 async function main() {
-  const b = await chromium.launch({channel:'chromium',args:['--use-angle=d3d11','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream']})
+  // Direct3D can end the synthetic camera track before its first frame on Windows.
+  const b = await chromium.launch({channel:'chromium',args:['--use-angle=swiftshader','--enable-unsafe-swiftshader','--use-fake-device-for-media-stream']})
   try {
     const page = await b.newPage({viewport:{width:1200,height:800}})
     const errors = []
@@ -15,7 +16,7 @@ async function main() {
         if (!await id('layerDesk').isVisible()) await openStudio(page,'sectors')
         await id('layerOverview').getByRole('button',{name:'Toda la visual',exact:true}).click()
       }
-      await openStudio(page,name)
+      await openStudio(page,name==='code' ? 'base' : name)
     }
     const waitPixel = async (x,y,rgb) => page.waitForFunction(({x,y,rgb}) => {
       hydraSynth.tick(32)

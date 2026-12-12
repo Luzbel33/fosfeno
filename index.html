@@ -8,8 +8,8 @@
     <link rel="icon" type="image/png" href="assets/fosfeno-icon.png?v=3.1.11" />
     <link rel="apple-touch-icon" href="assets/apple-touch-icon.png?v=3.1.11">
     <link rel="stylesheet" href="vendor/codemirror/lib/codemirror.css" />
-    <link rel="stylesheet" href="style.css?v=3.1.9" />
-    <link rel="stylesheet" href="src/stack.css?v=3.1" />
+    <link rel="stylesheet" href="style.css?v=3.2.0" />
+    <link rel="stylesheet" href="src/stack.css?v=3.2.0" />
     <link rel="stylesheet" href="src/music.css?v=3.1" />
     <link rel="stylesheet" href="boot.css?v=3.1.10" />
   </head>
@@ -67,8 +67,9 @@
           <h1 id="outputTitle"><b class="dot"></b>Salida en vivo</h1>
           <div class="preview-actions" id="previewActions">
             <button id="chooseOutput" class="output-choice" aria-controls="outputChoices" aria-expanded="false" aria-label="Elegir salida. Principal · o0">
-              <span id="outputCaption">Principal · o0</span><span id="outputCompact">Salida o0</span><span aria-hidden="true">▾</span>
+              <span id="outputCaption">Principal · o0</span><span id="outputCompact">Salida o0</span><i data-icon="down"></i>
             </button>
+            <button id="captureFrame" aria-label="Descargar fotograma PNG" title="Descargar fotograma PNG"><i data-icon="snapshot"></i></button>
             <button id="focusPreview" aria-pressed="false" aria-label="Ampliar visual" title="Ampliar visual"><i data-icon="expand"></i><span>Ampliar</span></button>
           </div>
         </div>
@@ -82,6 +83,7 @@
           </div>
           <button type="button" id="showProjectorCode" class="auto" aria-pressed="false"><span class="switch"></span>Proyectar código</button>
           <button id="chooseDisplay" type="button" aria-haspopup="dialog" aria-controls="displayDialog">Elegir pantalla…</button>
+          <button id="downloadFrame" type="button"><i data-icon="snapshot"></i>Descargar fotograma PNG</button>
           <button id="outputSettings" data-tab="out" aria-controls="panel"><i data-icon="sliders"></i>Ajustes de salida</button>
         </div>
         <p data-guide="salidas" hidden>Un sketch puede dibujar hasta cuatro imágenes al mismo tiempo. La principal es o0. Si el código escribe en o1, o2 u o3, podés ver esa imagen o usar Mosaico para ver las cuatro. Proyectar código superpone lo que estás escribiendo, incluso antes de ejecutar. Apagalo para volver a la imagen sola.</p>
@@ -198,17 +200,22 @@
           </div>
           <p data-guide="biblioteca" hidden>Editar abre los parámetros de la visual. Probá los cambios en la vista previa y elegí aplicarlos o guardar una variante. De fondo reemplaza el sketch principal. En capa lo asigna a la selección. Mezclar lo combina con lo que ya hay.</p>
           <div data-collection="sketches" id="shelfSketches">
-            <input type="search" id="findScore" aria-label="Buscar visuales por nombre o autor" placeholder="Buscar visual o autor…">
-            <div class="section-line"><h3>Mis sketches</h3>
-              <button id="blank" class="line-button">Nuevo borrador</button><button id="importCode" class="line-button">Importar .js</button>
+            <div class="library-search">
+              <label><i data-icon="search"></i><input type="search" id="findScore" aria-label="Buscar visuales por nombre o autor" placeholder="Buscar visual o autor…"></label>
+              <button id="onlyFavorites" aria-pressed="false" aria-label="Solo favoritos" title="Solo favoritos"><i data-icon="star"></i></button>
+            </div>
+            <div class="section-line score-actions"><h3 id="myScoresHeading">Mis sketches</h3>
+              <button id="blank" class="line-button">Nuevo borrador</button><button id="importCode" class="line-button"><i data-icon="upload"></i>Importar .js</button>
             </div>
             <input hidden id="jsFile" type="file" accept=".js,.txt,text/javascript,text/plain">
             <div id="mine"></div>
-            <h3 class="collection-title">Visuales de la biblioteca</h3>
+            <h3 id="builtInHeading" class="collection-title">Visuales de la biblioteca</h3>
             <div id="sketchList"></div>
-            <p id="shelfNoResults" class="hint" hidden>Sin coincidencias en esta biblioteca.</p>
-            <div class="section-line"><h3>Comunidad Hydra</h3><button id="fetchCatalog" class="line-button">Abrir catálogo</button></div>
-            <div id="catalog" hidden><div id="communityList"></div><button id="moreScores" class="outline" hidden>Mostrar más</button></div>
+            <p id="shelfNoResults" role="status" class="hint" hidden>Sin coincidencias en esta biblioteca.</p>
+            <div id="communityShelf">
+              <div class="section-line"><h3>Comunidad Hydra</h3><button id="fetchCatalog" class="line-button">Abrir catálogo</button></div>
+              <div id="catalog" hidden><div id="communityList"></div><button id="moreScores" class="outline" hidden>Mostrar más</button></div>
+            </div>
           </div>
           <div class="generator" data-collection="seed" id="shelfSeed" hidden>
             <div class="seedline">
@@ -216,10 +223,11 @@
               <button type="button" id="randomizeSeed" class="outline" title="Sortear otro número conservando la simetría"><i data-icon="shuffle" aria-hidden="true"></i>Aleatoria</button>
               <output id="seedRollStatus" class="sr-only" aria-live="polite"></output>
             </div>
-            <h3>Simetría</h3>
+            <h3>Estilo y simetría</h3>
             <div id="symChoices" class="segments">
               <button data-fold="libre">Libre</button><button data-fold="x">Espejo X</button>
               <button data-fold="y">Espejo Y</button><button data-fold="radial">Radial</button>
+              <button data-fold="seda">Seda</button>
             </div>
             <div class="seedline"><button id="grow">Usar de fondo</button><button id="mixSeed" class="outline">Mezclar</button></div>
           </div>
@@ -240,8 +248,8 @@
         <section data-viewpane="sectors" class="panel-scroll layer-inspector" id="layerDesk" aria-labelledby="sectorsHeading" hidden>
           <div class="sector-header">
             <h2 id="sectorsHeading">Composición</h2>
-            <button id="stackContext" type="button" aria-label="Acciones de la selección" title="Acciones de la selección (Mayús + F10)"><span>Acciones</span></button>
             <button id="newComposition" class="outline" aria-label="Nueva composición" title="Nueva composición"><i data-icon="plus"></i>Nueva</button>
+            <button id="stackContext" type="button" aria-label="Acciones de la selección" title="Acciones de la selección (Mayús + F10)"><i data-icon="more"></i></button>
             <button class="help-key" aria-label="Ayuda de sectores y efectos" data-help="efectos">?</button>
             <button id="closeSectors" aria-label="Cerrar panel de composición" title="Cerrar panel de composición"><i data-icon="close"></i></button>
           </div>
@@ -249,17 +257,22 @@
           <input id="stackSearch" type="search" autocomplete="off" aria-label="Buscar en las capas" placeholder="Buscar capas o efectos…" hidden>
           <p id="stackNoResults" role="status" class="hint" hidden>Sin coincidencias en las capas.</p>
           <section id="baseCard" class="composition-base" aria-labelledby="baseHeading">
-            <div class="base-heading"><h3 id="baseHeading">Fondo</h3><span id="baseStatus"></span></div>
+            <div class="base-heading"><h3 id="baseHeading"><i data-icon="image"></i>Fondo</h3><span id="baseStatus"></span></div>
             <strong id="baseTitle"></strong>
             <div class="base-actions">
               <button id="baseParameters" type="button" hidden><i data-icon="sliders"></i>Parámetros</button>
               <button id="baseVisibility" type="button" aria-pressed="true"><i data-icon="eye"></i><span>Ocultar</span></button>
-              <button id="removeBase" type="button" aria-label="Quitar fondo"><i data-icon="trash"></i>Quitar</button>
+              <button id="removeBase" type="button" aria-label="Quitar fondo" title="Quitar fondo"><i data-icon="trash"></i></button>
               <button id="baseLibrary" type="button" hidden><i data-icon="grid"></i>Elegir fondo</button>
+            </div>
+            <div class="clock-speed" title="Modifica el reloj de Hydra en la salida actual">
+              <label for="clockRate"><i data-icon="speed"></i>Velocidad</label>
+              <input id="clockRate" aria-label="Velocidad de Hydra en salida" type="range" min="-2" max="2" step="0.05" value="1">
+              <button id="resetRate" title="Restablecer velocidad a 1×" aria-label="Restablecer velocidad a 1×">1×</button>
             </div>
           </section>
           <div class="composition-stack-heading">
-            <h3>Capas y sectores</h3>
+            <h3><i data-icon="layers"></i>Capas y sectores</h3>
             <button id="newSector" class="outline" aria-label="Nuevo sector" aria-controls="sectorShapes" aria-expanded="false"><i data-icon="plus"></i>Sector</button>
           </div>
           <div id="sectorShapes" class="shape-picker layer-palette" hidden></div>
@@ -302,9 +315,9 @@
               <div class="sector-commands" role="group" aria-label="Herramientas para la selección">
                 <button id="addSectorEffect" class="primary" aria-label="Añadir efecto" aria-controls="effectPicker" aria-describedby="effectTarget" aria-expanded="false"><i data-icon="plus"></i>Efecto</button>
                 <button id="sectorMediaToggle" class="sector-only" aria-controls="sectorMedia" aria-expanded="false">Imagen</button>
-                <button id="stackMedia" type="button" title="Imagen, video o modelo de Blender (.glb)">Archivo</button>
+                <button id="stackMedia" type="button" title="Imagen, video o modelo de Blender (.glb)"><i data-icon="upload"></i><span>Archivo</span></button>
                 <button id="stackSignalSettings" type="button" hidden>Ajustes de entrada</button>
-                <button id="stackLoop" type="button">Loop</button>
+                <button id="stackLoop" type="button"><i data-icon="loop"></i>Loop</button>
                 <button id="sectorDeform" class="sector-only" aria-pressed="false">Deformar</button>
                 <div id="sectorTransform" class="sector-only" hidden></div>
                 <button id="sectorCodeToggle" class="sector-only" aria-label="Código propio de la capa" title="Editar el programa que se ejecuta antes de los efectos de esta capa" aria-expanded="false" aria-controls="layerCode">Código propio</button>
@@ -358,14 +371,24 @@
                     <button id="sectorRedraw">Redibujar</button><button id="sectorDelete">Eliminar sector</button></div>
                 </details>
               </div>
+              <section id="quickShelf" aria-labelledby="quickHeading">
+                <div class="quick-heading">
+                  <h3 id="quickHeading">Fondos rápidos</h3>
+                  <span id="quickPage" aria-live="polite"></span>
+                  <button id="quickPrev" title="Fondos anteriores" aria-label="Fondos anteriores"><i data-icon="chevron"></i></button>
+                  <button id="quickNext" title="Fondos siguientes" aria-label="Fondos siguientes"><i data-icon="chevron"></i></button>
+                </div>
+                <div id="quickList"></div>
+              </section>
             </section>
-          <details id="sectorStorage" class="portable"><summary>Sectores guardados</summary>
+          <details id="sectorStorage" class="portable"><summary><i data-icon="folder"></i>Sectores guardados</summary>
             <div class="segments"><button id="saveSectors">Guardar sectores</button><button id="loadSectors">Recuperar guardados</button></div>
           </details>
           <p data-guide="efectos" hidden>Fondo muestra el sketch de toda la pantalla. Ocultar permite volver a mostrarlo y Quitar lo retira. Nueva composición permite empezar en negro. Elegí Toda la visual para mezclar en pantalla completa o un sector para trabajar dentro de su contorno.</p>
           <p data-guide="efectos" hidden>Arrastrá desde adentro de un sector para moverlo. Deformar permite mover los puntos del contorno. En Estilo podés colorear el relleno o el borde. Elegí una capa del sector para ajustar sus efectos, imagen, código u opacidad.</p>
           <p data-guide="efectos" hidden>El interruptor pausa un efecto y conserva su ajuste. Las flechas cambian el orden y × lo quita.</p>
-          <p data-guide="efectos" hidden>El clic derecho, Acciones o Mayús + F10 abren el menú de la selección. Ahí también podés consultar los atajos de teclado.</p>
+          <p data-guide="efectos" hidden>El clic derecho, el botón de tres puntos o Mayús + F10 abren el menú de la selección. Ahí también podés consultar los atajos de teclado.</p>
+          <p data-guide="efectos" hidden>Velocidad modifica el reloj de Hydra en la salida, incluso en edición manual. Cero detiene el reloj y los valores negativos lo invierten. Los videos y la realimentación siguen activos. Tocá el valor para volver a 1×.</p>
         </section>
         <section data-viewpane="signal" id="panel" hidden>
           <header id="signalHeading" class="tool-heading"><h2 id="signalTitle">Imagen</h2></header>
@@ -597,14 +620,14 @@
     <script src="vendor/acorn/dist/acorn.js"></script>
     <script src="vendor/hydra-gallery/examples.js"></script>
     <script src="src/score-tools.js?v=3.1"></script>
-    <script src="src/sketches.js?v=3.1"></script>
+    <script src="src/sketches.js?v=3.2.0"></script>
     <script src="src/engine.js?v=3.1"></script>
     <script src="src/media.js?v=3.1"></script>
     <script src="src/music-score.js?v=3.1"></script>
     <script src="src/music.js?v=3.1"></script>
     <script src="vendor/omggif/omggif.js"></script>
     <script src="src/gif-input.js?v=3.1"></script>
-    <script src="src/visual-input.js?v=3.1"></script>
+    <script src="src/visual-input.js?v=3.2.0"></script>
     <script src="src/studio-storage.js?v=3.1"></script>
     <script src="src/sectors.js?v=3.1"></script>
     <script src="src/editor-menu.js?v=3.1.4"></script>
@@ -613,7 +636,7 @@
     <script src="src/sector-history.js?v=3.1.4"></script>
     <script src="src/loops.js?v=3.1"></script>
     <script src="src/layout.js?v=3.1"></script>
-    <script src="src/compositions.js?v=3.1"></script>
+    <script src="src/compositions.js?v=3.2.0"></script>
     <script src="src/code-guide.js?v=3.1"></script>
     <script src="src/context-code.js?v=3.1.2"></script>
     <script src="src/operator-editor.js?v=3.1"></script>
@@ -622,6 +645,7 @@
     <script src="src/visual-inspector.js?v=3.1.2"></script>
     <script src="src/projector-display.js?v=3.1"></script>
     <script src="src/projector-code.js?v=3.1"></script>
-    <script src="src/app.js?v=3.1.11"></script>
+    <script src="src/visual-shelf.js?v=3.2.0"></script>
+    <script src="src/app.js?v=3.2.0"></script>
   </body>
 </html>

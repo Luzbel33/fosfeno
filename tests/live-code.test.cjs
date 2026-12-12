@@ -46,6 +46,15 @@ test('numeric seeds keep their historic scores and all significant decimal digit
   }
 })
 
+test('Seda is reproducible without another copy of the sketch or any change to classic seeds', () => {
+  const code=growSketch('-002,750','seda')
+  assert.equal(code,growSketch('-2.75','seda'))
+  assert.notEqual(code,growSketch('-2.75'))
+  assert.deepEqual({...context.seedRecipe({code})},{seed:'-2.75',fold:'seda'})
+  assert.equal(context.seedRecipe({code:code+'\n// edit'}),null)
+  assert.doesNotThrow(()=>compileScore(code,{}))
+})
+
 test('the initial score is byte-identical to the captured Hydra editor document', () => {
   const { createHash } = require('node:crypto')
   const initial = vm.runInContext('SKETCHES[0]', context)

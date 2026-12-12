@@ -116,7 +116,7 @@ async function unpackComposition(blob) {
       !['auto','540','720','1080'].includes(m.quality) || !finite(m.brush,0,1) ||
       !finite(m.sensitivity,.2,3) || !Number.isFinite(m.bpm) || typeof m.painting!=='boolean' ||
       typeof m.internalPulse!=='boolean' || typeof m.autoMix!=='boolean' ||
-      !['libre','x','y','radial'].includes(m.fold) || typeof m.seed!=='string') invalid()
+      !['libre','x','y','radial','seda'].includes(m.fold) || typeof m.seed!=='string') invalid()
   if ((m.baseMode != null && (!['visible','hidden','empty'].includes(m.baseMode) ||
         ((m.baseMode==='empty') !== (!p.code.trim() || p.code.trim()==='// Tu sketch Hydra')))) ||
       (m.mixStandaloneInput != null && typeof m.mixStandaloneInput!=='boolean') ||

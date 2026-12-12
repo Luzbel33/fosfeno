@@ -300,15 +300,62 @@ function sketchRandom(text) {
 }
 
 function seedRecipe(item) {
-  const match=item?.code?.match(/^\/\/ Semilla ([^\s]+) · (libre|x|y|radial|ninguna)\r?\n/)
+  const match=item?.code?.match(/^\/\/ Semilla ([^\s]+) · (libre|x|y|radial|ninguna|seda)\r?\n/)
   if (!match) return null
   const seed=canonicalSeed(match[1])
   if (seed===null) return null
   // Older files and code links may carry only the resolved symmetry in the header.
   for (const fold of new Set([item.generator?.fold,'libre',match[2]]))
-    if (['libre','x','y','radial'].includes(fold) && growSketch(seed,fold)===item.code)
+    if (['libre','x','y','radial','seda'].includes(fold) && growSketch(seed,fold)===item.code)
       return {seed,fold}
   return null
+}
+
+// Keep the shader in the exported score, so the same seed also plays outside Fosfeno.
+function silkSketch(seed, num) {
+  return [
+    '// Semilla '+seed+' · seda',
+    '// Los pliegues siguen el pulso de los graves.',
+    'const escala = '+num(1.55,2.25),
+    'const fase = '+num(0,6.28),
+    'const giro = '+num(-.8,.8),
+    'const tono = '+num(-.14,.14),
+    '',
+    'setFunction({',
+    "  name: 'seda', type: 'src',",
+    "  inputs: [{name:'zoom',type:'float',default:2},",
+    "           {name:'fase',type:'float',default:1}],",
+    '  glsl: `vec2 p = (_st-.5)*zoom*resolution.xy/min(resolution.x,resolution.y);',
+    '    float t = time*.22 + fase;',
+    '    vec2 q = p;',
+    '    for(int i=1;i<=5;i++){',
+    '      float n=float(i);',
+    '      q += .54/n*sin(n*q.yx*1.95+vec2(t,-t*.83)+n*1.17);',
+    '      q += .23/n*cos(n*q.xy*2.4+vec2(-t,t*.72));',
+    '    }',
+    '    float f = q.y+.36*sin(2.1*q.x-t)+.21*q.x+.24*p.y;',
+    '    float s = 4.3*f + .75*cos(t+q.x*2.);',
+    '    float light = .5+.5*cos(s);',
+    '    float silk = .5+.5*cos(30.*f+sin(17.*q.x+t)*.35);',
+    '    float grain = .5+.5*sin(175.*f+.7*sin(s*13.));',
+    '    vec3 ink = vec3(.018,.015,.068);',
+    '    vec3 cold = mix(vec3(.13,.055,.85),vec3(.08,.9,1.),silk*light);',
+    '    vec3 warm = mix(vec3(.94,.04,.34),vec3(1.,.56,.22),silk);',
+    '    float flip = smoothstep(-.55,.65,sin(2.9*q.x+f+t*.37));',
+    '    vec3 dye = mix(cold,warm,flip);',
+    '    vec3 c = ink + dye*(.10+.90*light)*(.50+.46*silk+.09*grain);',
+    '    c += vec3(.90,.85,.8)*pow(silk,11.)*pow(light,3.)*.8;',
+    '    c += vec3(.32,.15,.50)*pow(grain,10.)*silk*light;',
+    '    return vec4(c,1.);`',
+    '})',
+    '',
+    'seda(() => escala + a.fft[0] * 0.18, fase)',
+    '  .rotate(giro)',
+    '  .hue(tono)',
+    '  .out(o0)',
+    '',
+    'render(o0)'
+  ].join('\n')
 }
 
 // The exported score contains the whole signal graph and its original seed.
@@ -318,6 +365,7 @@ function growSketch(seed, symmetry = 'libre') {
   const random=sketchRandom(text)
   const pick = (items) => items[Math.floor(random() * items.length)]
   const num = (lo, hi) => Number((lo + (hi - lo) * random()).toFixed(3))
+  if (symmetry==='seda') return silkSketch(text,num)
   const int = (lo, hi) => Math.floor(num(lo, hi + 0.999))
   const source = () =>
     pick([
@@ -463,4 +511,34 @@ SKETCHES.push({
       .join('\n'),
     '}'
   ].join('\n')
+})
+
+SKETCHES.push({
+  id:'seda', name:'Seda líquida', group:'Fluidos',
+  code:growSketch('1704','seda').replace('// Semilla 1704 · seda','// Seda líquida')
+}, {
+  id:'corona', name:'Corona solar', group:'Luz',
+  code:`// Corona solar
+// El radio marca el borde de la corona.
+const radio = 0.31
+setFunction({
+  name: 'corona', type: 'src',
+  inputs: [{name:'r',type:'float',default:0.3}],
+  glsl: \`vec2 p=(_st-.5)*resolution.xy/min(resolution.x,resolution.y);
+    float a=atan(p.y,p.x);
+    float t=time*.32;
+    float w=.045*sin(5.*a+t)+.016*sin(11.*a-3.*t)+.01*sin(17.*a+2.*t);
+    float d=length(p)-r;
+    vec3 c=vec3(.026,.009,.022);
+    for(int i=0;i<9;i++){
+      float n=float(i)/9.;
+      float u=d-w*(.6+1.3*n)-.075*sin(3.*a+t+n*3.)-.004*sin(36.*a+n+t);
+      vec3 fire=mix(vec3(1.,.12,.015),vec3(1.,.76,.21),n);
+      c+=fire*(.85*exp(-340.*abs(u))+.1*exp(-22.*abs(u)));
+    }
+    return vec4(c,1.);\`
+})
+
+corona(() => radio + a.fft[0]*.08).out(o0)
+render(o0)`
 })
